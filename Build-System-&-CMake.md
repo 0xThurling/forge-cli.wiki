@@ -1,72 +1,51 @@
-# Project Scaffolding
+# Build System & CMake
 
-Forge provides a set of commands to quickly generate boilerplate code and project structures, keeping your workflow efficient and consistent.
+Forge is built on top of **CMake**, the industry standard for C++ build systems. However, instead of writing complex `CMakeLists.txt` files manually, you configure your project in `forge.lua`, and Forge handles the generation for you.
 
-## Creating a New Project
+## The Generation Process
 
-The `create` command initializes a new project directory with a standard structure.
+When you run `forge build`, the following happens:
 
-```bash
-forge create <ProjectName> [--type <executable|library>]
+1. **Configuration Loading**: Forge reads your `forge.lua`.
+2. **Lua Scripting**: Any custom Lua scripts or build-time logic are executed.
+3. **Dependency Resolution**: Conan packages are installed if necessary.
+4. **Resource Generation**: Embedded resource files are generated.
+5. **CMake Generation**: Forge generates a primary `CMakeLists.txt` in your project root and a detailed configuration file in `.config/cmake/CMakeLists.txt`.
+6. **Compilation**: Forge invokes the `cmake` command to configure and build your project into the `build/` directory.
+
+## Generated CMake Structure
+
+Forge uses a modular approach to generate CMake files. The `.config/cmake/CMakeLists.txt` file is composed of several sections:
+
+- **Standard Section**: Sets the C++ standard and basic project settings.
+- **FetchContent Section**: Handles Git dependencies.
+- **Conan Section**: Handles `find_package` for Conan dependencies.
+- **Project Target Section**: Defines the main executable or library target, including source files from `src/`.
+- **Linking Section**: Handles linking all dependencies and libraries.
+- **Testing Section**: Configures GoogleTest if enabled.
+- **Custom Sections**: Any custom CMake snippets added via `forge.add_cmake()` in Lua.
+
+## Customizing CMake
+
+While Forge automates most things, you can still inject custom CMake code using the Lua API:
+
+```lua
+-- In forge.lua or a build script
+forge.add_cmake([[
+    if(MSVC)
+        add_compile_options(/W4 /WX)
+    else()
+        add_compile_options(-Wall -Wextra -Werror)
+    endif()
+]])
 ```
 
-### Directory Structure
-When you create a project, Forge sets up the following:
-- `src/`: Your C++ source files.
-- `external/`: For Git-based dependencies.
-- `assets/`: For resource files to be embedded.
-- `.config/`: Forge internal configuration and cache.
-- `forge.lua`: Your project configuration file.
-- `.gitignore`: Pre-configured for Forge and C++ development.
+## LSP Support
 
----
+Forge automatically generates a `compile_commands.json` file and creates a symbolic link in your project root. This ensures that Language Servers (like `clangd` or the C++ extension in VS Code) have all the information they need for features like autocomplete, go-to-definition, and error highlighting, even with complex dependencies.
 
-## Generating Entities
+## Build Artifacts
 
-The `new` command and its subcommands allow you to generate C++ entities inside the `src/` directory.
-
-### New Class
-Generates a header (`.h`) and a source (`.cpp`) file for a new class.
-
-```bash
-forge new class Player
-```
-- **Header**: Includes constructor/destructor declarations and a header guard.
-- **Source**: Includes constructor/destructor implementations and the necessary include.
-
-### New Struct
-Generates a header file with a struct definition.
-
-```bash
-forge new struct Vector3
-```
-
-### New Header
-Generates a blank header file with a header guard.
-
-```bash
-forge new header Utils
-```
-
-### New Source
-Generates a blank C++ source file.
-
-```bash
-forge new source main
-```
-
----
-
-## Testing Scaffolding
-
-If you enable testing in your `forge.lua` (`testing = true`), Forge can set up a GoogleTest environment for you.
-
-When you run `forge test` for the first time in a project with testing enabled:
-1. Forge creates a `test/` directory.
-2. It generates a `test/main.cpp` with a sample test case.
-3. It adds `googletest` to your `forge.lua` as a dependency.
-
-You can then run your tests with:
-```bash
-forge test
-```
+- **Executables**: Found in `build/`.
+- **Libraries**: Found in `build/` (e.g., `libMyLib.a` or `MyLib.lib`).
+- **Temporary Files**: Stored in `build/` and `.config/`.
