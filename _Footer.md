@@ -1,5 +1,3 @@
----
-
 ## ❤️ Support Forge
 
 Forge is a free, open-source tool. If it saves you setup headaches and keeps your C++ workflow clean, consider sponsoring its development.
