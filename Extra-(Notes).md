@@ -1,51 +1,52 @@
-# Build System & CMake
+# LSP Setup for `forge.lua`
 
-Forge is built on top of **CMake**, the industry standard for C++ build systems. However, instead of writing complex `CMakeLists.txt` files manually, you configure your project in `forge.lua`, and Forge handles the generation for you.
+To get the best development experience when editing your `forge.lua` file, you should configure your Lua Language Server (LSP) to recognize the Forge API definitions.
 
-## The Generation Process
+Forge automatically generates a `definitions.lua` file inside your project's `.config/forge/definitions/` directory. This file contains the type definitions and function signatures for the `forge.*` API.
 
-When you run `forge build`, the following happens:
+## Neovim (using `lua-language-server`)
 
-1. **Configuration Loading**: Forge reads your `forge.lua`.
-2. **Lua Scripting**: Any custom Lua scripts or build-time logic are executed.
-3. **Dependency Resolution**: Conan packages are installed if necessary.
-4. **Resource Generation**: Embedded resource files are generated.
-5. **CMake Generation**: Forge generates a primary `CMakeLists.txt` in your project root and a detailed configuration file in `.config/cmake/CMakeLists.txt`.
-6. **Compilation**: Forge invokes the `cmake` command to configure and build your project into the `build/` directory.
+If you are using Neovim with `nvim-lspconfig` and `lua-language-server`, you can add the generated definitions to your workspace library.
 
-## Generated CMake Structure
-
-Forge uses a modular approach to generate CMake files. The `.config/cmake/CMakeLists.txt` file is composed of several sections:
-
-- **Standard Section**: Sets the C++ standard and basic project settings.
-- **FetchContent Section**: Handles Git dependencies.
-- **Conan Section**: Handles `find_package` for Conan dependencies.
-- **Project Target Section**: Defines the main executable or library target, including source files from `src/`.
-- **Linking Section**: Handles linking all dependencies and libraries.
-- **Testing Section**: Configures GoogleTest if enabled.
-- **Custom Sections**: Any custom CMake snippets added via `forge.add_cmake()` in Lua.
-
-## Customizing CMake
-
-While Forge automates most things, you can still inject custom CMake code using the Lua API:
+Add the following to your LSP configuration (typically in `init.lua` or a dedicated LSP config file):
 
 ```lua
--- In forge.lua or a build script
-forge.add_cmake([[
-    if(MSVC)
-        add_compile_options(/W4 /WX)
-    else()
-        add_compile_options(-Wall -Wextra -Werror)
-    endif()
-]])
+require'lspconfig'.lua_ls.setup {
+  settings = {
+    Lua = {
+      workspace = {
+        -- Make the server aware of Forge's generated definitions
+        library = {
+          "./.config/forge/definitions"
+        },
+      },
+    },
+  },
+}
 ```
 
-## LSP Support
+## Visual Studio Code
 
-Forge automatically generates a `compile_commands.json` file and creates a symbolic link in your project root. This ensures that Language Servers (like `clangd` or the C++ extension in VS Code) have all the information they need for features like autocomplete, go-to-definition, and error highlighting, even with complex dependencies.
+For VS Code, if you are using the **Lua by sumneko** extension:
 
-## Build Artifacts
+1. Create or open the `.vscode/settings.json` file in your project root.
+2. Add the path to the Forge definitions to the `Lua.workspace.library` setting:
 
-- **Executables**: Found in `build/`.
-- **Libraries**: Found in `build/` (e.g., `libMyLib.a` or `MyLib.lib`).
-- **Temporary Files**: Stored in `build/` and `.config/`.
+```json
+{
+  "Lua.workspace.library": [
+    "./.config/forge/definitions"
+  ]
+}
+```
+
+## Why do this?
+
+By pointing your LSP to the `definitions.lua` file, you will gain:
+- **Autocompletion**: Suggestions for `forge.log`, `forge.config`, etc.
+- **Type Checking**: Hovering over functions will show their parameters and return types.
+- **Error Detection**: The LSP will warn you if you call a Forge function with the wrong arguments.
+
+---
+
+*Note: Ensure you have run `forge create` or `forge build` at least once to generate the `.config` directory and its contents.*
